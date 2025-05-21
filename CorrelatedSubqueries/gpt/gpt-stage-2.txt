@@ -1,0 +1,40 @@
+Get a list of categories, where each product has at least one purchase. Sort ascending by id. Scheme of result data set: id| name
+
+
+ChatGPT:
+To get a list of product categories where every product in that category has been purchased at least once, you can use the following SQL query:
+
+
+SELECT pc.id, pc.name
+FROM product_category pc
+JOIN product_title pt ON pt.product_category_id = pc.id
+JOIN product p ON p.product_title_id = pt.id
+GROUP BY pc.id, pc.name
+HAVING COUNT(DISTINCT p.id) = (
+    SELECT COUNT(*) 
+    FROM product p2
+    JOIN product_title pt2 ON p2.product_title_id = pt2.id
+    WHERE pt2.product_category_id = pc.id
+)
+AND COUNT(DISTINCT p.id) = (
+    SELECT COUNT(DISTINCT od.product_id)
+    FROM order_details od
+    JOIN product p3 ON p3.id = od.product_id
+    JOIN product_title pt3 ON p3.product_title_id = pt3.id
+    WHERE pt3.product_category_id = pc.id
+)
+ORDER BY pc.id ASC;
+Explanation:
+The main query joins product categories, titles, and products.
+
+HAVING compares:
+
+The total number of products in the category.
+
+The number of distinct products in that category that have been ordered (via order_details).
+
+Only categories where every product has at least one purchase are selected.
+
+Results are sorted by id.
+
+Let me know if you'd prefer a simpler version, assuming no duplicate product records, or if you'd like to adapt it to another condition.

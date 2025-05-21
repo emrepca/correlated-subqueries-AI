@@ -1,0 +1,27 @@
+Get list of products which price are higher than the average price of producs in this category. Sort ascendidng by product id. Scheme of result data set: id | title | price
+
+
+ChatGPT:
+To retrieve a list of products whose price is higher than the average price of products in the same category, you can use this SQL query:
+
+SELECT p.id, pt.title, p.price
+FROM product p
+JOIN product_title pt ON p.product_title_id = pt.id
+JOIN product_category pc ON pt.product_category_id = pc.id
+WHERE p.price > (
+    SELECT AVG(p2.price)
+    FROM product p2
+    JOIN product_title pt2 ON p2.product_title_id = pt2.id
+    WHERE pt2.product_category_id = pc.id
+)
+ORDER BY p.id ASC;
+Explanation:
+We join product, product_title, and product_category to access category info for each product.
+
+The WHERE clause uses a correlated subquery to calculate the average price within the same category.
+
+Only products whose price is greater than the average are selected.
+
+The result is sorted by product.id ascending.
+
+Let me know if you'd like to add more info like manufacturer or category name.

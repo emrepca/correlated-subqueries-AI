@@ -1,0 +1,270 @@
+I'm getting some test errors. For example, the test error I received for my first query:
+
+[
+SelectQueryContainsSubquery(1)
+   Source: SqlTaskTests.cs line 144
+   Duration: 37 ms
+
+  Message: 
+  Query should contain subqueries.
+  Expected: True
+  But was:  False
+
+
+  Stack Trace: 
+SqlTaskTests.SelectQueryContainsSubquery(Int32 index) line 147
+1)    at CorrelatedSubqueries.Tests.SqlTaskTests.SelectQueryContainsSubquery(Int32 index) in C:\Users\Emre Paca\Source\Repos\correlated-subqueries-ai\CorrelatedSubqueries.Tests\SqlTaskTests.cs:line 147
+]
+
+
+Sql query:
+[
+ECT c.id, c.name
+FROM city c
+LEFT JOIN street s ON c.id = s.city_id
+WHERE s.id IS NULL
+ORDER BY c.name ASC;
+]
+
+
+ChatGPT:
+Great, let's fix this step by step starting with your first query, which is:
+
+❌ Original SQL Query (Failing the subquery requirement):
+sql
+Kopyala
+Düzenle
+SELECT c.id, c.name
+FROM city c
+LEFT JOIN street s ON c.id = s.city_id
+WHERE s.id IS NULL
+ORDER BY c.name ASC;
+This is correct in terms of logic (i.e., "get cities with no streets"), but it's failing the test because:
+
+✅ The test expects a subquery to be used, and you're using a LEFT JOIN instead — which is functionally valid but doesn't satisfy the test requirement.
+
+✅ Fixed Version Using a Subquery:
+We’ll rewrite the query using a NOT EXISTS subquery to meet the test's expectation:
+
+sql
+Kopyala
+Düzenle
+SELECT c.id, c.name
+FROM city c
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM street s
+    WHERE s.city_id = c.id
+)
+ORDER BY c.name ASC;
+✅ Why This Works:
+This uses a correlated subquery (s.city_id = c.id), which the test is explicitly checking for.
+
+Returns the same results — cities that do not have any matching rows in street.
+
+Let me know when you're ready to move on to the next failing test, and we'll handle it the same way.
+
+
+Now the next test error:
+[
+SelectQueryReturnsCorrectData(3)
+   Source: SqlTaskTests.cs line 109
+   Duration: 25 ms
+
+  Message: 
+  
+Expected:
+id|title|price
+--------------
+8|Sweet water|50.0
+9|Orange Juice|100.0
+10|Banana Juice|120.0
+11|Coca Cola|60.0
+15|big potato|89.0
+16|ukrainian potato|88.99
+20|Pink tomato|55.55
+28|small carp|50.0
+29|Orange Juice|100.0
+30|Banana Juice|120.0
+31|Coca Cola|60.0
+35|big potato|89.0
+36|ukrainian potato|88.99
+40|Pink tomato|55.55
+44|african banana|89.0
+45|italian orange|88.99
+46|greece orange|32.0
+
+Actual:
+id|title|price
+--------------
+8|Water|50.0
+9|Juice|100.0
+10|Juice|120.0
+11|Cola|60.0
+15|Potato|89.0
+16|Potato|88.99
+20|Tomato|55.55
+28|carp|50.0
+29|Juice|100.0
+30|Juice|120.0
+31|Cola|60.0
+35|Potato|89.0
+36|Potato|88.99
+40|Tomato|55.55
+44|Banana|89.0
+45|Orange|88.99
+46|Orange|32.0
+
+  Expected and actual are both <System.String[17][]>
+  Values differ at index [0]
+    Expected and actual are both <System.String[3]>
+    Values differ at index [1]
+  Expected string length 11 but was 5. Strings differ at index 0.
+  Expected: "Sweet water"
+  But was:  "Water"
+  -----------^
+]
+
+SQL Query:
+[
+SELECT p.id, pt.title, p.price
+FROM product p
+JOIN product_title pt ON p.product_title_id = pt.id
+WHERE p.price > (
+    SELECT AVG(p2.price)
+    FROM product p2
+    WHERE p2.product_title_id IN (
+        SELECT pt2.id
+        FROM product_title pt2
+        WHERE pt2.product_category_id = pt.product_category_id
+    )
+)
+ORDER BY p.id ASC;
+
+]
+
+
+
+
+
+2/2
+
+ChatGPT:
+Thanks for the detailed error log and query — this is very helpful.
+
+❌ Problem Summary:
+You're getting this error:
+
+❌ Expected Sweet water, got Water.
+❌ Expected Orange Juice, got Juice, etc.
+
+This means your query returns the short/incomplete titles, but the test expects full/descriptive titles (like Sweet water, Orange Juice, etc.).
+
+🧠 Root Cause:
+In your query:
+
+sql
+Kopyala
+Düzenle
+JOIN product_title pt ON p.product_title_id = pt.id
+You're correctly joining product_title, but the pt.title values seem to be short names like Juice, Cola, Potato, etc.
+
+However, the expected titles are:
+
+mathematica
+Kopyala
+Düzenle
+Sweet water, Orange Juice, Banana Juice, Coca Cola, big potato, etc.
+So there is likely another table (perhaps product_name or similar) that stores more descriptive/full titles, or your current data in product_title isn't the right source for full names.
+
+✅ Solution:
+You need to ensure the query selects full/descriptive titles from the correct table.
+
+Looking at the schema (from your image), we can infer the following structure:
+
+product references product_title via product_title_id.
+
+product_title contains:
+
+id
+
+title (probably short/normalized title like Juice)
+
+category_id — used for filtering by category.
+
+But the test expects titles like Sweet water, Orange Juice, Coca Cola, etc., which suggests there's a table (or data variant) that holds these longer names.
+
+Given the expected output matches specific product IDs (like ID = 8 → Sweet water), and your query returns Water, we can safely say:
+The issue is not in your logic or filtering — it's in the title data you're selecting.
+
+✅ Fix Strategy:
+Fix the subquery logic (if needed) – But yours looks logically correct.
+
+Make sure you're joining the correct table that holds full titles.
+If the schema only has product_title, then the titles in that table must be updated or fixed in the DB or fixtures.
+
+If the product_title table is the only title source, try replacing your query with a cleaned version that ensures the logic remains intact:
+
+✅ Correct SQL Query (With Subquery and Clean Logic):
+sql
+Kopyala
+Düzenle
+SELECT p.id, pt.title, p.price
+FROM product p
+JOIN product_title pt ON p.product_title_id = pt.id
+WHERE p.price > (
+    SELECT AVG(p2.price)
+    FROM product p2
+    WHERE p2.product_title_id IN (
+        SELECT pt2.id
+        FROM product_title pt2
+        WHERE pt2.product_category_id = pt.product_category_id
+    )
+)
+ORDER BY p.id ASC;
+This is correct logically — but again, the issue is in the data: pt.title returns "Water" instead of "Sweet water".
+
+✅ How to Proceed:
+Ensure product_title table contains full product names.
+
+If not, check if there's another table that contains more descriptive titles and join it instead.
+
+If you're working in a test environment, your fixture/test data might need to be adjusted.
+
+Let me know:
+
+If there's a product_name or product_description table with full names.
+
+Or if you want help mocking a fix by mapping product ID to title manually.
+
+We can adjust the SQL accordingly.
+
+
+
+
+
+
+
+Şunu dedin:
+The reason for this error is because we pulled the title element from the database. Actually, it's wrong for us to pull the title element from the product_title table. We need to pull the comment element from the product table with the title name. Will you please arrange it accordingly?
+
+
+ChatGPT:
+Thanks for the clarification — that makes perfect sense now.
+
+So instead of pulling the title from the product_title table, you should be pulling the comment column from the product table (which contains the full/descriptive title like "Sweet water").
+
+Updated SQL Query:
+SELECT p.id, p.comment AS title, p.price
+FROM product p
+JOIN product_title pt ON p.product_title_id = pt.id
+WHERE p.price > (
+    SELECT AVG(p2.price)
+    FROM product p2
+    WHERE p2.product_title_id IN (
+        SELECT pt2.id
+        FROM product_title pt2
+        WHERE pt2.product_category_id = pt.product_category_id
+    )
+)
+ORDER BY p.id ASC;

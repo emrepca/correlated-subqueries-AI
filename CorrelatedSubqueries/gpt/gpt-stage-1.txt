@@ -1,0 +1,43 @@
+Hello, GPT. I will send you the schematic of my database and ask you for the sql queries I need. Visual Oct.
+
+ChatGPT:
+Hello! I’ve reviewed the database schema you uploaded. It appears to be a retail or supermarket-related schema with tables for customers, orders, products, supermarkets, and related entities.
+
+You can now describe the SQL queries you need—whether it's something like:
+
+Total sales by city
+
+List of customers and their orders
+
+Most sold products
+
+Customer order details by date
+
+Products by category and manufacturer
+
+Just tell me what you want to retrieve, and I’ll write the appropriate SQL query for you based on this schema.
+
+
+
+Get cities, for which there are no streets, sorted ascending by name. Scheme of result data set: id | name
+
+
+ChatGPT:
+To retrieve the cities that have no streets, sorted in ascending order by name, you can use the following SQL query:
+
+sql
+Kopyala
+Düzenle
+SELECT c.id, c.name
+FROM city c
+LEFT JOIN street s ON c.id = s.city_id
+WHERE s.id IS NULL
+ORDER BY c.name ASC;
+Explanation:
+We perform a LEFT JOIN from city to street using city_id.
+
+The condition s.id IS NULL ensures we only get cities that do not have any matching streets.
+
+We sort the result by c.name in ascending order.
+
+Let me know if you'd like a version with counts, or any other filters!
